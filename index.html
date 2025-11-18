@@ -3,993 +3,739 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Geo-Scent Explorer</title>
-    <!-- Tailwind CSS -->
+    <title>Geo-Scent Explorer (Collaborative)</title>
+    <!-- Load Tailwind CSS for styling -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Load Font Awesome for clean icons (no emojis) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <style>
-        /* Custom Styling for Aesthetics */
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
+        /* Custom styles */
         body {
-            font-family: 'Inter', sans-serif;
-            background-color: #1a1a1a; /* Dark background */
-            color: #e5e7eb;
-        }
-        .app-container {
-            max-width: 1024px;
-            background-color: #27272a; /* Zinc 800 */
-            border-radius: 1rem;
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.4);
+            background-color: #1f2937; /* Dark Gray Background */
         }
         #map {
-            height: 100%;
+            height: 400px;
             width: 100%;
-            border-radius: 0.75rem;
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 2px, 4px, 0.1);
         }
         .leaflet-container {
-            font-family: 'Inter', sans-serif;
+            font: 12px/1.5 "Inter", Arial, Helvetica, sans-serif;
+            border-radius: 0.5rem;
         }
-        
-        /* Green Accent for Title and Action */
-        .scent-accent {
-            color: #10b981; /* Emerald 500 */
+        .scent-zone-item {
+            padding: 0.5rem;
+            border-bottom: 1px solid #374151;
+            transition: background-color 0.2s;
+            cursor: pointer;
         }
-
-        .note-tag {
-            background-color: #4b5563; /* Gray 600 */
-            color: #d1d5db;
-            padding: 4px 10px;
-            border-radius: 9999px;
-            font-size: 0.875rem;
-            font-weight: 500;
-            display: inline-flex;
-            align-items: center;
-            margin-right: 6px;
-            margin-bottom: 6px;
-            transition: all 0.2s;
+        .scent-zone-item:hover {
+            background-color: #374151;
         }
-        .note-tag .lucide {
-            margin-right: 4px;
-            width: 16px;
-            height: 16px;
+        .status-error {
+            background-color: #fca5a5;
+            color: #7f1d1d;
+            padding: 0.5rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
         }
-
-        /* User Location Marker */
-        .user-marker {
-            width: 24px;
-            height: 24px;
+        .status-success {
+            background-color: #a7f3d0;
+            color: #065f46;
+            padding: 0.5rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+        }
+        /* Style the pulsing marker for live location */
+        .leaflet-pulsing-icon {
             border-radius: 50%;
-            background-color: #10b981; /* Emerald */
-            border: 3px solid white;
-            box-shadow: 0 0 8px #10b981;
             animation: pulse 1.5s infinite;
         }
         @keyframes pulse {
-            0% { transform: scale(1); opacity: 0.9; }
-            50% { transform: scale(1.2); opacity: 1; }
-            100% { transform: scale(1); opacity: 0.9; }
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
         }
-
-        /* Modal Click Marker (Green Dot) */
-        .modal-marker {
-            background-color: #f59e0b; /* Amber 500 for distinction */
-            border: 3px solid white;
-            border-radius: 50%;
-            width: 16px;
-            height: 16px;
-        }
-
-        .leaflet-popup-content-wrapper, .leaflet-popup-tip {
-            border-radius: 8px;
-            background-color: #27272a;
-            color: #d1d5db;
-        }
-        .leaflet-popup-content {
-            padding: 10px;
-        }
-
-        /* Note Icon Grid Style */
-        .note-icon-item {
+        
+        /* Custom style for visual notes selector */
+        .note-card {
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            padding: 8px;
-            border-radius: 8px;
+            padding: 0.75rem 0.5rem;
+            border-radius: 0.5rem;
+            background-color: #374151; /* Gray-700 background */
+            color: #f3f4f6; /* Gray-100 text */
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
             cursor: pointer;
             transition: all 0.2s;
             border: 2px solid transparent;
-            background-color: #3f3f46; /* Zinc 700 */
-        }
-        .note-icon-item:hover {
-            background-color: #52525b; /* Zinc 600 */
-        }
-        .note-icon-item.selected {
-            border-color: #10b981; /* Emerald 500 */
-            background-color: #10b98133; /* Light green background */
-        }
-        .note-icon-item .lucide {
-            width: 28px;
-            height: 28px;
-            color: #d1d5db;
-        }
-        .note-icon-item.selected .lucide {
-            color: #10b981; 
-        }
-        .note-icon-item span {
-            font-size: 0.75rem;
-            margin-top: 4px;
             text-align: center;
+            min-height: 80px;
+        }
+        .note-card:hover {
+            background-color: #4b5563; /* Gray-600 on hover */
+        }
+        .selected-note-card {
+            background-color: #10b981; /* Green-500 when selected */
+            color: #1f2937; /* Dark text for contrast */
+            border: 2px solid #059669; /* Darker green border */
+            box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.4); /* Glow effect */
+        }
+        .selected-note-card:hover {
+            background-color: #059669; /* Darker green on hover for selected */
+        }
+        .note-icon {
+            font-size: 1.5rem;
+            margin-bottom: 0.25rem;
+            line-height: 1; 
+        }
+        .note-text {
+            font-size: 0.75rem; /* text-xs */
             line-height: 1;
+            font-weight: 600;
+            margin-top: 0.25rem;
         }
-
-        /* Modal fix */
-        #add-area-modal {
-            z-index: 1000;
-            opacity: 0;
-            transition: opacity 0.3s ease;
-            display: none; 
-            position: fixed; 
-        }
-        #add-area-modal.active {
-            opacity: 1;
-            pointer-events: auto;
-            display: flex; 
-        }
-        
-        /* Status Bar for User ID */
-        .user-id-bar {
-            background-color: #3f3f46;
-            border: 1px solid #52525b;
-            color: #d1d5db;
-            font-size: 0.75rem;
-            padding: 0.5rem;
-            border-radius: 0.5rem;
-        }
-
     </style>
-    <!-- Leaflet CSS and JS -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/SJPMeIerZz0a4TLP+GEFxlfGYZ3Z3QPlRScx2rY"
-        crossorigin=""/>
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-        integrity="sha256-20n6a32hQePz6H6U+52J6W7x08p6oWj+Jz53/B6p7Q4="
-        crossorigin=""></script>
-</head>
-<body class="min-h-screen p-4 md:p-8">
+    <!-- Load Leaflet CSS and JS via CDN -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
 
-    <div class="app-container mx-auto p-6 md:p-8">
-        <h1 class="text-4xl font-extrabold mb-1">
-            <span class="scent-accent font-black">GEO-SCENT</span>
-        </h1>
-        <p class="text-gray-400 mb-6 text-sm">Mapping the world's real-time aromas (Collaborative).</p>
-
-        <!-- Main Content Grid -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-
-            <!-- Map Panel -->
-            <div class="md:col-span-2 h-[500px] relative">
-                <div id="map" class="h-full"></div>
-                <!-- Location Status Overlay -->
-                <div id="location-status" class="absolute bottom-2 left-2 bg-zinc-700 bg-opacity-90 text-xs px-3 py-1.5 rounded-full shadow-xl font-medium text-gray-300 z-40">
-                    Locating...
-                </div>
-            </div>
-
-            <!-- Notes and Controls Panel -->
-            <div class="md:col-span-1 flex flex-col space-y-6">
-                
-                <!-- Current Notes Display -->
-                <div class="bg-zinc-800 p-4 rounded-xl border border-zinc-700 shadow-lg flex-grow">
-                    <h2 class="text-xl font-semibold text-gray-200 mb-3 border-b border-zinc-700 pb-2">Current Scent Zone</h2>
-                    <div id="current-notes" class="text-gray-400 text-sm">
-                        <p class="animate-pulse">Tracking location to detect nearby zones...</p>
-                    </div>
-                </div>
-
-                <!-- Add Note Form Toggle -->
-                <button onclick="toggleAddAreaModal(true)" id="add-note-button" class="w-full bg-[#10b981] hover:bg-[#059669] text-white font-bold py-3 px-4 rounded-xl transition shadow-lg hover:shadow-xl transform hover:scale-[1.01]">
-                    <span class="flex items-center justify-center">
-                        <i data-lucide="plus-circle" class="w-5 h-5 mr-2"></i> Define New Scent Zone
-                    </span>
-                </button>
-                
-                <!-- Collaborative Status -->
-                <div class="p-3 bg-zinc-800 rounded-xl border border-zinc-700">
-                    <p class="font-bold text-gray-300 text-sm mb-1">Collaboration Status:</p>
-                    <div id="user-id-display" class="user-id-bar">
-                        <p>Connecting to database...</p>
-                    </div>
-                    <p class="text-xs text-gray-400 mt-2">All Scent Zones are now shared in real-time with everyone.</p>
-                </div>
-                
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal for Adding New Scent Area (POI) -->
-    <div id="add-area-modal" class="fixed inset-0 bg-gray-900 bg-opacity-90 items-center justify-center p-4">
-        <div class="bg-zinc-800 p-6 rounded-xl shadow-2xl w-full max-w-2xl transform transition-all border border-zinc-700">
-            <h3 class="text-2xl font-bold text-gray-100 mb-4 border-b border-zinc-700 pb-2">Define a New Scent Zone</h3>
-            
-            <form id="add-area-form" class="space-y-4">
-                
-                <!-- General Info -->
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <div class="md:col-span-3">
-                        <label for="area-name" class="block text-sm font-medium text-gray-300">Area Name (e.g., Park Entrance, Coffee Shop Corner)</label>
-                        <input type="text" id="area-name" required class="mt-1 block w-full rounded-lg border-zinc-600 bg-zinc-700 text-white shadow-sm p-3 focus:ring-[#10b981] focus:border-[#10b981] placeholder-gray-500">
-                    </div>
-                    <div>
-                        <label for="area-radius" class="block text-sm font-medium text-gray-300">Radius (Kilometers)</label>
-                        <input type="number" id="area-radius" value="0.2" step="0.1" min="0.1" required class="mt-1 block w-full rounded-lg border-zinc-600 bg-zinc-700 text-white shadow-sm p-3 focus:ring-[#10b981] focus:border-[#10b981]">
-                    </div>
-                    <div>
-                        <label for="area-lat" class="block text-sm font-medium text-gray-300">Latitude (Click Map to Select)</label>
-                        <input type="text" id="area-lat" placeholder="Click map or type..." class="mt-1 block w-full rounded-lg border-zinc-600 bg-zinc-700 text-white p-3">
-                    </div>
-                    <div>
-                        <label for="area-lng" class="block text-sm font-medium text-gray-300">Longitude (Click Map to Select)</label>
-                        <input type="text" id="area-lng" placeholder="Click map or type..." class="mt-1 block w-full rounded-lg border-zinc-600 bg-zinc-700 text-white p-3">
-                    </div>
-                </div>
-
-                <!-- Notes Selection Panel -->
-                <div class="pt-4">
-                    <label class="block text-sm font-medium text-gray-300 mb-3">Select Fragrance Notes (Click to toggle)</label>
-                    <div id="note-selection-panel" class="space-y-4 max-h-[500px] overflow-y-auto pr-2">
-                        <!-- Content generated by JS -->
-                    </div>
-                </div>
-
-                <!-- Selected Notes Preview -->
-                <div class="p-3 bg-zinc-700 rounded-lg">
-                    <p class="text-sm font-medium text-gray-300 mb-2">Selected Notes:</p>
-                    <div id="selected-notes-preview" class="flex flex-wrap gap-1 text-sm text-gray-400">
-                        No notes selected.
-                    </div>
-                    <div id="form-error-message" class="text-red-400 text-sm mt-2 hidden">Please select at least one note.</div>
-                </div>
-
-                <div class="pt-4 flex justify-end space-x-3">
-                    <button type="button" onclick="toggleAddAreaModal(false)" class="px-4 py-2 text-gray-300 bg-zinc-600 rounded-xl hover:bg-zinc-700 transition">Cancel</button>
-                    <button type="submit" id="save-area-button" class="px-4 py-2 bg-[#10b981] text-white rounded-xl hover:bg-[#059669] transition shadow-md">
-                        Save Scent Zone
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-    
-    <!-- Firebase Libraries -->
+    <!-- Load Firebase Modules via CDN -->
     <script type="module">
+        // Import all required modules from the Firebase CDN
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, collection, addDoc, onSnapshot, query, where, doc, getDocs, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-        // Global variables provided by the environment
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
-        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
-        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
-
-        let db;
-        let auth;
-        let userId = null;
-        let isAuthReady = false;
-
-        // Expose Firebase functions to the global scope for use in the main script block
-        window.initializeFirebase = async () => {
-            if (!firebaseConfig) {
-                console.error("Firebase configuration is missing.");
-                document.getElementById('user-id-display').innerHTML = '<p class="text-red-400">Error: Firebase Config Missing.</p>';
-                return;
-            }
-
-            try {
-                // setLogLevel('Debug');
-                const app = initializeApp(firebaseConfig);
-                auth = getAuth(app);
-                db = getFirestore(app);
-
-                // 1. Authentication
-                onAuthStateChanged(auth, async (user) => {
-                    if (user) {
-                        userId = user.uid;
-                        isAuthReady = true;
-                        document.getElementById('user-id-display').innerHTML = `<p>User ID: <span class="font-mono text-xs">${userId}</span></p>`;
-                        // 2. Start listening for data AFTER authentication is ready
-                        startRealTimeListener(); 
-                    } else {
-                        // Sign in if not authenticated
-                        if (initialAuthToken) {
-                            await signInWithCustomToken(auth, initialAuthToken);
-                        } else {
-                            await signInAnonymously(auth);
-                        }
-                    }
-                });
-
-            } catch (e) {
-                console.error("Firebase Initialization Failed:", e);
-                document.getElementById('user-id-display').innerHTML = '<p class="text-red-400">Error: Database connection failed.</p>';
-            }
-        };
-
-        // Function to start the real-time data listener
-        function startRealTimeListener() {
-            if (!db || !isAuthReady) return;
-
-            // Define the public collection path for shared data
-            const collectionPath = `/artifacts/${appId}/public/data/scentZones`;
-            const zonesCollection = collection(db, collectionPath);
-            
-            // Set up real-time listener
-            onSnapshot(zonesCollection, (snapshot) => {
-                const updatedAreas = snapshot.docs.map(doc => ({
-                    id: doc.id,
-                    ...doc.data()
-                }));
-                // Update global state and re-render map
-                window.loadedAreas = updatedAreas;
-                window.renderScentAreas();
-
-                // Manually re-check proximity after data update
-                if (window.userMarker) {
-                    const latLng = window.userMarker.getLatLng();
-                    window.checkCurrentAreaForNotes(latLng.lat, latLng.lng);
-                }
-            }, (error) => {
-                console.error("Firestore real-time listener failed:", error);
-            });
-        }
+        import { getFirestore, doc, getDoc, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, where, getDocs, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
         
-        // Expose the save function to the main script block
-        window.saveAreaToFirestore = async (area) => {
-            if (!db || !isAuthReady || !userId) {
-                console.error("Database not ready or user not authenticated.");
-                // Provide user feedback
-                document.getElementById('form-error-message').textContent = "Database not connected. Please try again.";
-                document.getElementById('form-error-message').classList.remove('hidden');
-                return false;
-            }
-            
-            const collectionPath = `/artifacts/${appId}/public/data/scentZones`;
-            const zonesCollection = collection(db, collectionPath);
-
-            try {
-                // Add userId as metadata
-                const areaWithUser = { ...area, userId: userId, createdAt: new Date() };
-                await addDoc(zonesCollection, areaWithUser);
-                return true;
-            } catch (e) {
-                console.error("Error adding document:", e);
-                document.getElementById('form-error-message').textContent = `Save failed: ${e.message}`;
-                document.getElementById('form-error-message').classList.remove('hidden');
-                return false;
-            }
+        // Expose Firebase functions globally for the main script to access
+        // Note: We expose the functions directly to avoid destructuring issues when running from file:///
+        window.firebase = {
+            initializeApp, getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged,
+            getFirestore, doc, getDoc, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, where, getDocs, setLogLevel
         };
     </script>
+</head>
 
-    
+<body class="font-sans text-gray-100 p-4 md:p-8">
+
+    <main class="w-full max-w-6xl mx-auto space-y-6">
+
+        <!-- Header -->
+        <header class="text-center p-4 bg-gray-800 rounded-xl shadow-lg">
+            <h1 class="text-4xl font-extrabold text-green-400">GEO-SCENT EXPLORER</h1>
+            <p class="text-lg mt-1 text-gray-400">Mapping the world's real-time aromas (Collaborative)</p>
+        </header>
+
+        <!-- Main Content Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- Map/Location Column (Left/Center) -->
+            <div class="lg:col-span-2 space-y-6">
+                
+                <!-- Map Container -->
+                <div class="bg-gray-800 p-4 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-semibold mb-2 text-green-300">Scent Zone Map</h2>
+                    <div id="map" class="min-h-[400px]">
+                        <!-- Leaflet Map will load here -->
+                    </div>
+                    <div id="map-message" class="mt-3 text-sm text-yellow-300 bg-gray-700 p-2 rounded">
+                        Map loading... Waiting for Geolocation permission.
+                    </div>
+                </div>
+
+                <!-- Define New Scent Zone Form -->
+                <div class="bg-gray-800 p-6 rounded-xl shadow-lg">
+                    <h2 class="text-2xl font-bold mb-4 text-green-400">Define a New Scent Zone</h2>
+                    <form id="define-zone-form" class="space-y-4">
+                        
+                        <!-- Area Name -->
+                        <div>
+                            <label for="zone-name" class="block text-sm font-medium text-gray-400">Area Name (e.g., Park Entrance, Coffee Shop Corner)</label>
+                            <input type="text" id="zone-name" required class="mt-1 block w-full rounded-md border-gray-600 bg-gray-700 text-gray-100 p-2 focus:ring-green-500 focus:border-green-500">
+                        </div>
+
+                        <!-- Radius -->
+                        <div>
+                            <label for="zone-radius" class="block text-sm font-medium text-gray-400">Radius (Kilometers)</label>
+                            <input type="number" id="zone-radius" min="0.1" step="0.1" value="0.2" required class="mt-1 block w-full rounded-md border-gray-600 bg-gray-700 text-gray-100 p-2 focus:ring-green-500 focus:border-green-500">
+                        </div>
+
+                        <!-- Lat/Lng -->
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label for="zone-lat" class="block text-sm font-medium text-gray-400">Latitude (Click Map to Select)</label>
+                                <input type="text" id="zone-lat" required readonly placeholder="Click map or type..." class="mt-1 block w-full rounded-md border-gray-600 bg-gray-700 text-gray-100 p-2 focus:ring-green-500 focus:border-green-500 cursor-text">
+                            </div>
+                            <div>
+                                <label for="zone-lng" class="block text-sm font-medium text-gray-400">Longitude (Click Map to Select)</label>
+                                <input type="text" id="zone-lng" required readonly placeholder="Click map or type..." class="mt-1 block w-full rounded-md border-gray-600 bg-gray-700 text-gray-100 p-2 focus:ring-green-500 focus:border-green-500 cursor-text">
+                            </div>
+                        </div>
+                        
+                        <!-- Fragrance Notes Selector (Now using categorized boxes with icons) -->
+                        <div class="mt-4">
+                            <h3 class="text-sm font-medium text-gray-400 mb-2">Select Fragrance Notes (Click a card to toggle)</h3>
+                            <div id="fragrance-notes-selector" class="space-y-4">
+                                <!-- Note categories will be dynamically inserted here by JS -->
+                            </div>
+                            <input type="hidden" id="selected-notes" name="selected-notes" required>
+                        </div>
+
+                        <button type="submit" class="w-full py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition duration-150">
+                            + Define New Scent Zone
+                        </button>
+                    </form>
+                </div>
+                
+            </div>
+
+            <!-- Status Column (Right) -->
+            <div class="lg:col-span-1 space-y-6">
+
+                <!-- Current Scent Zone Status -->
+                <div class="bg-gray-800 p-6 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-bold mb-4 text-green-400">Current Scent Zone</h2>
+                    <div id="current-zone-display" class="h-48 overflow-y-auto p-3 bg-gray-700 rounded-lg text-gray-300">
+                        Tracking location to detect nearby zones...
+                    </div>
+                </div>
+
+                <!-- Collaboration Status -->
+                <div class="bg-gray-800 p-6 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-bold mb-4 text-green-400">Collaboration Status</h2>
+                    <div id="collaboration-status" class="bg-red-900/50 p-3 rounded-lg text-sm text-red-300 font-semibold">
+                        Waiting for Initialization...
+                    </div>
+                    <p class="mt-2 text-xs text-gray-500">
+                        All Scent Zones are now shared in real-time with everyone.
+                    </p>
+                    <p id="user-id-display" class="mt-4 text-sm text-gray-400"></p>
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
     <script>
-        // Global State Variables
+        // Global Variables
         let map;
         let userMarker = null;
-        let areaMarkers = [];
-        let areaCircles = []; // Separate circles for easier management
-        let currentScentZone = null;
-        let modalMapMarker = null;
-        let isModalOpen = false;
-        window.loadedAreas = []; // Updated to use window scope for access by Firebase module
-        let selectedNotes = new Set();
-        // LOCAL_STORAGE_KEY is now redundant, but kept for legacy cleanup
+        let scentZoneLayers = [];
+        let allScentZones = [];
+        const defaultCenter = [39.8283, -98.5795]; // Center of the US for default map view
+
+        // Firebase/Storage Variables
+        // This check determines if we are in the Canvas environment or running locally (e.g., file:/// or GitHub pages)
+        const isCanvasEnvironment = typeof __firebase_config !== 'undefined';
+        let db, auth, userId;
+        let isAuthReady = false;
         
-        // --- NOTE DEFINITIONS (EXPANDED TO BE HYPER-SPECIFIC) ---
-        const NOTE_CATEGORIES = {
-            "Botanical (Flora & Fauna)": [
-                { id: "pine", name: "Pine Needles", icon: "tree-pine" },
-                { id: "damp_moss", name: "Damp Moss", icon: "leaf" },
-                { id: "cut_grass", name: "Cut Grass", icon: "scissors" },
-                { id: "cut_wood", name: "Freshly Cut Wood", icon: "log" },
-                { id: "wet_leaves", name: "Wet Autumn Leaves", icon: "leaf" },
-                { id: "sandalwood", name: "Sandalwood/Cedar", icon: "tree-pine" },
-                { id: "mushroom", name: "Forest Mushroom", icon: "mountain" },
-                // NEW EARTH/PLANT NOTES
-                { id: "rich_earth", name: "Rich Earth/Humus", icon: "shovel" },
-                { id: "tomato_vine", name: "Fresh Tomato Vine", icon: "carrot" },
-                { id: "wet_bark", name: "Wet Tree Bark", icon: "log" },
-                { id: "fig_leaf", name: "Fig Leaf (Green/Creamy)", icon: "leaf-mint" },
-                { id: "black_tea", name: "Dry Black Tea", icon: "coffee" },
-                
-                // Existing Floral/Herb
-                { id: "rose", name: "Rose Water", icon: "flower-2" },
-                { id: "citrus", name: "Fresh Citrus", icon: "lemon" },
-                { id: "hay", name: "Dry Hay", icon: "wheat" },
-                { id: "mint", name: "Minty Cool", icon: "leaf-mint" },
-                { id: "lavender", name: "Lavender", icon: "gem" }, 
-                { id: "honeysuckle", name: "Sweet Honeysuckle", icon: "flower" },
-                { id: "juniper", name: "Juniper Berry", icon: "leaf-mint" },
-                { id: "basil", name: "Fresh Basil", icon: "chef-hat" },
-                { id: "eucalyptus", name: "Eucalyptus", icon: "sparkles" },
-                { id: "lilac", name: "Lilac Bloom", icon: "flower-2" },
-                { id: "sea_grass", name: "Sea Grass", icon: "leaf" }
-            ],
-            "Urban & Industrial": [
-                { id: "wet_concrete", name: "Wet Concrete", icon: "building-2" },
-                { id: "ozone", name: "Ozone/Electric", icon: "bolt" },
-                { id: "rubber", name: "Burnt Rubber", icon: "car" },
-                { id: "gasoline", name: "Gasoline", icon: "gas-station" },
-                { id: "hot_asphalt", name: "Hot Asphalt", icon: "road" },
-                { id: "subway_air", name: "Subway Air", icon: "train" },
-                { id: "metal", name: "Cold Metal", icon: "gear" },
-                { id: "tar", name: "Fresh Tar", icon: "flask-conical" },
-                { id: "plastic", name: "Hot Plastic", icon: "package-open" },
-                { id: "chlorine", name: "Chlorine/Pool", icon: "bath" },
-                { id: "paint", name: "Wet Paint", icon: "brush" },
-                { id: "cigar_smoke", name: "Cigar Smoke", icon: "smoking" },
-                // NEW SYNTHETIC/VEHICLE NOTES
-                { id: "coffee_shop", name: "Freshly Brewed Coffee", icon: "coffee" },
-                { id: "hot_brakes", name: "Hot Brakes/Metal Grind", icon: "shield-off" },
-                { id: "new_car", name: "New Car Interior", icon: "car" },
-                { id: "tire_store", name: "New Tire Rubber", icon: "circle-dot" },
-                { id: "dry_cleaning", name: "Dry Cleaning Chemical", icon: "t-shirt" },
+        // Reference to the global firebase object exposed by the module script
+        const fb = window.firebase;
+        
+        // UI Elements
+        const mapMessage = document.getElementById('map-message');
+        const currentZoneDisplay = document.getElementById('current-zone-display');
+        const collaborationStatus = document.getElementById('collaboration-status');
+        const zoneForm = document.getElementById('define-zone-form');
+        const zoneLatInput = document.getElementById('zone-lat');
+        const zoneLngInput = document.getElementById('zone-lng');
+        const zoneNameInput = document.getElementById('zone-name');
+        const zoneRadiusInput = document.getElementById('zone-radius');
+        const notesSelector = document.getElementById('fragrance-notes-selector');
 
-                // Existing Indoor/Shop Scents
-                { id: "frying_oil", name: "Frying Oil", icon: "frying-pan" },
-                { id: "fresh_laundry", name: "Fresh Laundry", icon: "t-shirt" },
-                { id: "printer_ink", name: "Printer Ink", icon: "printer" }
+        // --- Scent Note Data (Updated with Font Awesome Icons) ---
+        const scentNotes = {
+            botanical: [
+                { note: 'Fresh Cut Grass', icon: 'fa-seedling' }, 
+                { note: 'Pine Needles', icon: 'fa-tree' }, 
+                { note: 'Wet Leaves/Humus', icon: 'fa-leaf' }, 
+                { note: 'Rich Earth/Humus', icon: 'fa-mountain' }, 
+                { note: 'Hay/Dry Fodder', icon: 'fa-tractor' }, 
+                { note: 'Blooming Jasmine', icon: 'fa-spa' }, 
+                { note: 'Wilted Rose Petals', icon: 'fa-spray-can-sparkles' }, 
+                { note: 'Fresh Tomato Vine', icon: 'fa-vial' }, 
+                { note: 'Fig Leaf', icon: 'fa-hand-holding-heart' }, 
+                { note: 'Eucalyptus/Mint', icon: 'fa-plus' }, 
+                { note: 'Cut Wood/Sawdust', icon: 'fa-warehouse' }, 
+                { note: 'Mold/Mildew', icon: 'fa-spider' }
             ],
-            "Water & Weather": [
-                { id: "rain_petrichor", name: "Rain (Petrichor)", icon: "cloud-drizzle" },
-                { id: "seaweed", name: "Seaweed/Brine", icon: "anchor" },
-                { id: "fog", name: "Thick Fog", icon: "cloud-fog" },
-                { id: "stagnant", name: "Stagnant Water", icon: "droplet" },
-                { id: "river_mud", name: "River Mud", icon: "water" },
-                { id: "sea_salt", name: "Sea Salt Spray", icon: "salt-shaker" },
-                { id: "morning_dew", name: "Morning Dew", icon: "sun-cloud" },
-                { id: "frozen_air", name: "Frozen Air", icon: "snowflake" },
-                { id: "humidity", name: "Heavy Humidity", icon: "thermometer" },
-                { id: "mineral_water", name: "Cold Mineral Water", icon: "droplets" },
-                { id: "lake_algae", name: "Lake Algae", icon: "fish" },
-                { id: "fresh_snow", name: "Fresh Snow", icon: "snowflakes" },
-                // NEW AQUATIC/ATMOSPHERIC NOTES
-                { id: "salt_marsh", name: "Salt Marsh/Salty Mud", icon: "waves" },
-                { id: "arctic_wind", name: "Arctic Wind (Sharp/Cold)", icon: "wind" },
-                { id: "summer_rain", name: "Rain on Hot Dust/Asphalt", icon: "cloud-lightning" },
-                { id: "cave_air", name: "Subterranean Cave Air", icon: "mountain-rescue" }
+            urban_industrial: [
+                { note: 'Hot Asphalt/Tar', icon: 'fa-road' }, 
+                { note: 'Exhaust Fumes', icon: 'fa-wind' }, 
+                { note: 'New Car Interior', icon: 'fa-car' }, 
+                { note: 'Hot Brakes/Metal Grind', icon: 'fa-gears' }, 
+                { note: 'Burning Rubber', icon: 'fa-fire-extinguisher' }, 
+                { note: 'Gasoline Fumes', icon: 'fa-gas-pump' }, 
+                { note: 'Ozone after Lightning', icon: 'fa-bolt' }, 
+                { note: 'Damp Concrete/Cement', icon: 'fa-warehouse' }, 
+                { note: 'Street Food Oil/Grease', icon: 'fa-burger' }, 
+                { note: 'Subway Dust/Iron', icon: 'fa-train-subway' }, 
+                { note: 'Printer Toner/Office Supplies', icon: 'fa-print' }
             ],
-            "Food & Drink": [
-                { id: "baked_bread", name: "Baked Bread", icon: "baguette" },
-                { id: "hops", name: "Hops/Malty", icon: "beer" },
-                { id: "sugar", name: "Burnt Sugar", icon: "candy" },
-                { id: "spices", name: "Warm Spices", icon: "chili" },
-                { id: "garlic", name: "Garlic/Onion", icon: "chef-hat" },
-                { id: "fresh_produce", name: "Fresh Produce", icon: "carrot" },
-                { id: "hot_chocolate", name: "Hot Chocolate", icon: "cup-hot" },
-                { id: "pizza", name: "Hot Pizza", icon: "pizza" },
-                { id: "cinnamon", name: "Cinnamon", icon: "cinnamon" },
-                // NEW SAVORY/SWEET NOTES
-                { id: "roasted_nuts", name: "Freshly Roasted Nuts", icon: "nut" },
-                { id: "coconut", name: "Sweet Coconut", icon: "coconut" },
-                { id: "aged_cheese", name: "Aged Cheese", icon: "cheese" },
-                { id: "spicy_curry", name: "Spicy Curry", icon: "chili" },
-                { id: "maple_syrup", name: "Maple Syrup", icon: "cake" },
-                { id: "movie_butter", name: "Movie Theater Butter", icon: "popcorn" },
-
-                // Existing Sweets/Snacks
-                { id: "vanilla", name: "Vanilla Extract", icon: "flask-conical" },
-                { id: "popcorn", name: "Fresh Popcorn", icon: "popcorn" },
-                { id: "caramel", name: "Sweet Caramel", icon: "cookie" },
-                { id: "cereal", name: "Sweet Cereal", icon: "bowl" },
-                { id: "bbq", name: "BBQ Smoke", icon: "flame" },
-                { id: "fried_dough", name: "Fried Dough", icon: "donut" }
+            water_weather: [
+                { note: 'Petrichor (Rain on Dry Earth)', icon: 'fa-cloud-showers-heavy' }, 
+                { note: 'Morning Dew', icon: 'fa-sun' }, 
+                { note: 'Salt Marsh/Salty Mud', icon: 'fa-fish-fins' }, 
+                { note: 'Arctic Wind', icon: 'fa-icicles' }, 
+                { note: 'Subterranean Cave Air', icon: 'fa-mound' }, 
+                { note: 'Sea Salt Spray', icon: 'fa-water' }, 
+                { note: 'Chlorine (Pool)', icon: 'fa-swimming-pool' }, 
+                { note: 'Stagnant Water/Algae', icon: 'fa-vial-circle-check' }, 
+                { note: 'Icy/Snow Scent', icon: 'fa-snowflake' }, 
+                { note: 'Humid Air', icon: 'fa-hot-tub-person' }, 
+                { note: 'Storm Drain Odor', icon: 'fa-poo' }
             ],
-            "Abstract & Other": [
-                { id: "dust", name: "Old Dust", icon: "box" },
-                { id: "clean_linen", name: "Clean Linen", icon: "shirt" },
-                { id: "fumes", name: "Solvent Fumes", icon: "flask-conical" },
-                { id: "musty", name: "Musty/Cellar", icon: "home" },
-                { id: "hospital", name: "Hospital Clean", icon: "syringe" },
-                { id: "clean_soap", name: "Clean Soap", icon: "soap" },
-                { id: "chalk_dust", name: "Chalk Dust", icon: "pencil" },
-                { id: "fireworks", name: "Spent Fireworks", icon: "sparkles" },
-                { id: "old_sweat", name: "Old Sweat/Gym", icon: "dumbbell" },
-                { id: "candle_wax", name: "Burning Candle Wax", icon: "candlestick-chart" },
-                { id: "hair_spray", name: "Aerosol Spray", icon: "spray-can" },
-                // NEW UNIQUE FUNCTIONAL NOTES
-                { id: "cement_dust", name: "Dry Cement/Stone Dust", icon: "factory" },
-                { id: "attic_wood", name: "Old Attic Wood (Dry)", icon: "house-line" },
-                { id: "eraser", name: "Chalkboard Eraser/Scent", icon: "eraser" },
-                { id: "fluorescent", name: "Fluorescent Light Hum", icon: "lightbulb" },
-                { id: "toner", name: "Printer Toner", icon: "printer" },
-                
-                // Existing Paper/Book Scents
-                { id: "old_paper", name: "Old Paper", icon: "book-open" },
-                { id: "library", name: "Old Library Book", icon: "library" },
-                { id: "new_electronics", name: "New Electronics Box", icon: "package-open" }
+            food_drink: [
+                { note: 'Roasted Coffee Beans', icon: 'fa-mug-hot' }, 
+                { note: 'Spicy Curry', icon: 'fa-bowl-rice' }, 
+                { note: 'Movie Theater Butter', icon: 'fa-popcorn' }, 
+                { note: 'Aged Cheese', icon: 'fa-cheese' }, 
+                { note: 'Fresh Baked Bread', icon: 'fa-bread-slice' }, 
+                { note: 'Citrus Zest', icon: 'fa-lemon' }, 
+                { note: 'Caramelized Sugar', icon: 'fa-candy-cane' }, 
+                { note: 'Burnt Toast', icon: 'fa-fire' }, 
+                { note: 'Vinegar/Pickle Brine', icon: 'fa-jar' }, 
+                { note: 'Hops/Brewery Yeast', icon: 'fa-beer-mug-empty' }
+            ],
+            abstract_other: [
+                { note: 'Dusty Air/Attic Smell', icon: 'fa-box-open' }, 
+                { note: 'Old Book Paper/Lignin', icon: 'fa-book-open' }, 
+                { note: 'Electric Spark', icon: 'fa-plug' }, 
+                { note: 'Clean Laundry Detergent', icon: 'fa-shirt' }, 
+                { note: 'Musty Fabric/Closet', icon: 'fa-bath' }, 
+                { note: 'Burning Incense', icon: 'fa-fan' }, 
+                { note: 'New Plastic/Vinyl', icon: 'fa-box' }
             ]
         };
 
+        // --- UTILITY FUNCTIONS ---
 
-        // ----------------------------------------------------------------------
-        // *** MODULE 1: Utilities (No Change) ***
-        // ----------------------------------------------------------------------
+        // Helper to update the collaboration status UI element
+        function updateCollaborationStatus(message, isError = false) {
+            collaborationStatus.innerHTML = message;
+            
+            if (isCanvasEnvironment) {
+                // Canvas/Firebase environment
+                collaborationStatus.className = isError ? 'status-error' : 'status-success';
+            } else {
+                // GitHub Pages/Local Host environment
+                if (isError) {
+                    collaborationStatus.innerHTML = 'Error: Collaboration is NOT active. Check browser console for Firebase errors.';
+                    collaborationStatus.className = 'bg-red-900/50 p-3 rounded-lg text-sm text-red-300 font-semibold';
+                } else if (message.includes('Local Storage')) {
+                     // The fallback message
+                    collaborationStatus.innerHTML = 'Using **Local Storage** (Data saved in your browser). Firebase is disabled on this non-Canvas host.';
+                    collaborationStatus.className = 'bg-yellow-900/50 p-3 rounded-lg text-sm text-yellow-300 font-semibold';
+                } else {
+                    // Success in Canvas
+                    collaborationStatus.className = 'status-success';
+                }
+            }
+        }
 
-        /** Calculates distance between two points in kilometers. */
+        // Distance Calculation (Haversine Formula)
         function calculateDistance(lat1, lon1, lat2, lon2) {
             const R = 6371; // Radius of Earth in kilometers
-            const dLat = (lat2 - lat1) * (Math.PI / 180);
-            const dLon = (lon2 - lon1) * (Math.PI / 180);
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
             const a = 
                 Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                Math.cos(lat1 * (Math.PI / 180)) * Math.cos(lat2 * (Math.PI / 180)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
             const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
             return R * c; // Distance in km
         }
-        
-        // ----------------------------------------------------------------------
-        // *** MODULE 2: Map Initialization and Rendering (Leaflet) ***
-        // ----------------------------------------------------------------------
 
-        function initMap() {
-            const defaultLat = 37.7749; 
-            const defaultLng = -122.4194; // San Francisco
+        // --- MAP FUNCTIONS ---
 
-            try {
-                map = L.map('map', { 
-                    zoomControl: false 
-                }).setView([defaultLat, defaultLng], 13);
-                
-                L.control.zoom({
-                    position: 'bottomright'
-                }).addTo(map);
-                
-                // Dark Map Tile Layer
-                L.tileLayer('https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png', {
-                    maxZoom: 20,
-                    attribution: '&copy; <a href="https://stadiamaps.com/">Stadia Maps</a>, &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> &copy; <a href="http://openstreetmap.org">OpenStreetMap</a> contributors'
-                }).addTo(map);
+        function initMap(initialLat = defaultCenter[0], initialLng = defaultCenter[1], zoom = 5) {
+            if (map) map.remove(); // Remove existing map if any
 
-                // --- MAP CLICK LISTENER ---
-                map.on('click', (e) => {
-                    if (isModalOpen) {
-                        const lat = e.latlng.lat.toFixed(6);
-                        const lng = e.latlng.lng.toFixed(6);
-                        document.getElementById('area-lat').value = lat;
-                        document.getElementById('area-lng').value = lng;
-                        
-                        const latLng = e.latlng;
-                        
-                        // Marker for the specific clicked location
-                        if (modalMapMarker) {
-                            modalMapMarker.setLatLng(latLng);
-                        } else {
-                            const modalIcon = L.divIcon({
-                                className: 'modal-marker',
-                                iconSize: [16, 16],
-                            });
-                            modalMapMarker = L.marker(latLng, { icon: modalIcon }).addTo(map)
-                                .bindPopup("Zone Center Selected")
-                                .openPopup();
-                        }
+            map = L.map('map').setView([initialLat, initialLng], zoom);
 
-                        // Update the temporary circle radius visualization in the modal
-                        updateModalCircle(latLng);
-                    }
-                });
-
-                // Crucial for map rendering in dynamic layouts
-                setTimeout(() => {
-                    map.invalidateSize();
-                }, 100); 
-
-            } catch (e) {
-                // If map fails to initialize (likely due to file:// restrictions)
-                console.warn("Leaflet Map initialization failed (expected error in file:// context):", e);
-                const mapContainer = document.getElementById('map');
-                mapContainer.innerHTML = '<div class="text-center p-8 text-gray-500 bg-zinc-900 h-full flex flex-col items-center justify-center rounded-lg">' +
-                    '<i data-lucide="map-off" class="w-10 h-10 mb-4 text-red-500"></i>' +
-                    '<p class="text-lg font-bold text-red-400 mb-2">Map and Location Blocked</p>' +
-                    '<p class="text-sm">Please run this file from a local web server (e.g., http://localhost:8000) for the map and location tracking to work.</p>' +
-                    '<p class="text-xs mt-2">You can still define Scent Zones by manually entering coordinates in the form.</p>' +
-                    '</div>';
-                lucide.createIcons(); 
-            }
-        }
-
-        // Variable to hold the temporary radius circle when modal is open
-        let tempRadiusCircle = null; 
-
-        // Function to update the temporary circle visualization when setting a location
-        function updateModalCircle(latLng) {
-            const radiusInput = document.getElementById('area-radius');
-            const radiusKm = parseFloat(radiusInput.value) || 0.2; // Use current radius value or default
-
-            if (tempRadiusCircle) {
-                map.removeLayer(tempRadiusCircle);
-            }
-
-            tempRadiusCircle = L.circle(latLng, {
-                color: '#f59e0b', // Amber color for temporary circle
-                fillColor: '#f59e0b',
-                fillOpacity: 0.1,
-                radius: radiusKm * 1000 // Radius in meters
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '© OpenStreetMap contributors'
             }).addTo(map);
+
+            // Add map click handler for setting zone coordinates
+            map.on('click', onMapClick);
+        }
+        
+        function onMapClick(e) {
+            zoneLatInput.value = e.latlng.lat.toFixed(6);
+            zoneLngInput.value = e.latlng.lng.toFixed(6);
+            mapMessage.textContent = `Coordinates set via map click: Lat ${e.latlng.lat.toFixed(6)}, Lng ${e.latlng.lng.toFixed(6)}.`;
         }
 
-        /** Updates the map with the user's current location and marker. */
+        function updateMapMessage(message, isError = false) {
+            mapMessage.textContent = message;
+            mapMessage.className = `mt-3 text-sm p-2 rounded ${isError ? 'bg-red-900 text-red-300' : 'bg-gray-700 text-yellow-300'}`;
+        }
+
         function updateMap(lat, lng) {
-            if (!map) return; 
+            const newLatLng = new L.LatLng(lat, lng);
             
-            const latLng = [lat, lng];
+            if (!map) {
+                initMap(lat, lng, 15); // Initialize map centered on user
+            }
 
             if (!userMarker) {
-                const userIcon = L.divIcon({
-                    className: 'user-marker',
-                    iconSize: [24, 24],
-                    popupAnchor: [0, -12]
-                });
+                // Custom Icon: A pulsing green circle to represent the live user pin
+                userMarker = L.circleMarker(newLatLng, {
+                    color: '#10b981', // green-500
+                    fillColor: '#10b981',
+                    fillOpacity: 1.0,
+                    radius: 8,
+                    className: 'leaflet-pulsing-icon'
+                }).addTo(map);
+            }
 
-                userMarker = L.marker(latLng, { icon: userIcon }).addTo(map)
-                    .bindPopup("Your Current Location")
-                    .openPopup();
-                map.setView(latLng, 16); 
-            } else {
-                userMarker.setLatLng(latLng);
+            userMarker.setLatLng(newLatLng);
+            
+            // Only pan if the user marker is off-screen (and we're not zoomed out too far)
+            if (map.getZoom() < 10 || !map.getBounds().contains(newLatLng)) {
+                map.setView(newLatLng, Math.max(map.getZoom(), 15));
             }
         }
 
-        /** Renders all loaded Scent Zone areas (circles and markers) on the map. */
-        window.renderScentAreas = function() {
-            if (!map) return; 
+        function drawScentZones() {
+            // Remove old layers
+            scentZoneLayers.forEach(layer => map.removeLayer(layer));
+            scentZoneLayers = [];
 
-            // Clear existing markers and circles
-            areaMarkers.forEach(layer => map.removeLayer(layer));
-            areaCircles.forEach(layer => map.removeLayer(layer));
-            areaMarkers = [];
-            areaCircles = [];
-
-            window.loadedAreas.forEach(area => {
-                const latLng = [area.lat, area.lng];
-                
-                // 1. Draw the circle (Geofence visualization)
-                const circle = L.circle(latLng, {
-                    color: '#10b981',
-                    fillColor: '#10b981',
+            allScentZones.forEach(zone => {
+                const circle = L.circle([zone.lat, zone.lng], {
+                    color: '#6ee7b7', // light teal/green
+                    fillColor: '#047857', // dark teal/green
                     fillOpacity: 0.2,
-                    radius: area.radiusKm * 1000 
+                    radius: zone.radius * 1000 // Radius is in km, Leaflet expects meters
                 }).addTo(map);
-                areaCircles.push(circle);
 
-                // 2. Marker creation
-                const primaryNote = area.notes[0];
-                const noteInfo = Object.values(NOTE_CATEGORIES).flat().find(n => n.name === primaryNote);
-
-                // 3. Popup Content (reusing the note tags HTML generation logic)
-                const noteTagsHtml = area.notes.map(noteName => {
-                    const note = Object.values(NOTE_CATEGORIES).flat().find(n => n.name === noteName);
-                    const icon = note ? `<i data-lucide="${note.icon}" class="w-4 h-4 mr-1"></i>` : '';
-                    return `<span class="note-tag flex items-center bg-zinc-700 text-gray-300 border border-zinc-600">${icon}${noteName}</span>`;
-                }).join('');
-
-
-                const markerIcon = L.divIcon({
-                    className: 'bg-zinc-800 p-2 rounded-full border-2 border-[#10b981] shadow-xl',
-                    html: `<i data-lucide="${noteInfo?.icon || 'map-pin'}" class="w-5 h-5 text-[#10b981]"></i>`,
-                    iconSize: [36, 36],
-                    iconAnchor: [18, 36]
-                });
+                // Start of popup content optimization (max 5 notes shown)
+                const maxNotesToShow = 5;
+                const notesList = zone.notes.slice(0, maxNotesToShow).join(', ');
+                const remainingNotes = zone.notes.length > maxNotesToShow ? `...and ${zone.notes.length - maxNotesToShow} more.` : '';
                 
-                const popupContent = `
-                    <div class="font-bold text-lg text-gray-100 mb-1">${area.name}</div>
-                    <div class="text-sm text-gray-400 mb-2">Radius: ${area.radiusKm} km</div>
-                    <div class="flex flex-wrap">${noteTagsHtml}</div>
+                circle.bindPopup(`
+                    <p class="font-bold text-lg text-gray-800">${zone.name}</p>
+                    <p class="text-sm text-gray-700">Radius: ${zone.radius} km</p>
+                    <p class="text-base mt-2 text-gray-900">Notes: <strong>${notesList}</strong></p>
+                    ${remainingNotes ? `<p class="text-xs text-gray-600">${remainingNotes}</p>` : ''}
+                    ${zone.createdBy ? `<p class="text-xs mt-1 text-gray-500">Creator: ${zone.createdBy.substring(0, 8)}...</p>` : ''}
+                `);
+                // End of popup content optimization
+
+                scentZoneLayers.push(circle);
+            });
+        }
+        
+        // --- GEOLOCATION & GEOFENCING ---
+
+        function success(pos) {
+            const crd = pos.coords;
+            const lat = crd.latitude;
+            const lng = crd.longitude;
+            const accuracy = crd.accuracy;
+            
+            updateMap(lat, lng);
+
+            updateMapMessage(`Live tracking active. Accuracy: ±${accuracy.toFixed(1)} meters.`, false);
+            checkGeofence(lat, lng);
+        }
+
+        function error(err) {
+            console.warn(`ERROR(${err.code}): ${err.message}`);
+            
+            // Detailed message for online environment error
+            let errorMessage = `Geolocation Blocked! Error: ${err.message}. Your browser is preventing the live map pin from showing.`;
+            
+            updateMapMessage(errorMessage, true);
+            
+            // Initialize map with default center if it failed to get initial location
+            if (!map) {
+                initMap(); 
+            }
+        }
+        
+        function startTracking() {
+            if (navigator.geolocation) {
+                const options = { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 };
+                // Use watchPosition to continuously update the user's location
+                navigator.geolocation.watchPosition(success, error, options);
+            } else {
+                error({code: 0, message: "Geolocation not supported by this browser."});
+            }
+        }
+        
+        function checkGeofence(userLat, userLng) {
+            const zonesFound = [];
+
+            allScentZones.forEach(zone => {
+                const distance = calculateDistance(userLat, userLng, zone.lat, zone.lng);
+                
+                if (distance <= zone.radius) {
+                    zonesFound.push(zone);
+                }
+            });
+
+            renderCurrentZone(zonesFound);
+        }
+
+        function renderCurrentZone(zones) {
+            currentZoneDisplay.innerHTML = ''; // Clear previous content
+
+            if (zones.length === 0) {
+                currentZoneDisplay.innerHTML = '<p class="text-gray-400">You are not currently inside any defined Scent Zone.</p>';
+                return;
+            }
+
+            currentZoneDisplay.innerHTML = `<p class="text-lg font-bold text-green-300 mb-2">You are in ${zones.length} Scent Zone(s)!</p>`;
+            
+            zones.forEach(zone => {
+                const zoneElement = document.createElement('div');
+                zoneElement.className = 'scent-zone-item bg-gray-700 hover:bg-gray-600 rounded-md my-2';
+                zoneElement.innerHTML = `
+                    <p class="font-bold text-green-400">${zone.name}</p>
+                    <p class="text-sm text-gray-400">Radius: ${zone.radius} km</p>
+                    <p class="mt-1 text-sm text-gray-200">Notes: ${zone.notes.join(', ')}</p>
                 `;
-
-                const marker = L.marker(latLng, { icon: markerIcon }).addTo(map)
-                    .bindPopup(popupContent);
-                
-                areaMarkers.push(marker);
-                
-                lucide.createIcons();
+                currentZoneDisplay.appendChild(zoneElement);
             });
         }
 
-        // ----------------------------------------------------------------------
-        // *** MODULE 3: Data Handling (Now using Firestore) ***
-        // ----------------------------------------------------------------------
-        
-        /** Handles the submission and saving of a new Scent Zone. */
-        async function saveNewArea(event) {
-            event.preventDefault();
-            
-            const name = document.getElementById('area-name').value.trim();
-            const radius = parseFloat(document.getElementById('area-radius').value);
-            const lat = document.getElementById('area-lat').value;
-            const lng = document.getElementById('area-lng').value;
-            const errorMessage = document.getElementById('form-error-message');
-            const saveButton = document.getElementById('save-area-button');
-            
-            errorMessage.classList.add('hidden');
+        // --- DATA STORAGE & FIREBASE/LOCAL STORAGE ---
 
-            const parsedLat = parseFloat(lat);
-            const parsedLng = parseFloat(lng);
-
-            if (!name || !radius || isNaN(radius) || radius <= 0 || selectedNotes.size === 0 || isNaN(parsedLat) || isNaN(parsedLng)) {
-                let errorText = "Please fill Area Name, ensure Radius is positive, select at least one note, and set valid Latitude/Longitude.";
-                if (selectedNotes.size === 0) {
-                    errorText = "Please select at least one fragrance note.";
-                } else if (isNaN(parsedLat) || isNaN(parsedLng)) {
-                    errorText = "Please set a location by clicking the map or typing valid coordinates.";
-                }
-                errorMessage.textContent = errorText;
-                errorMessage.classList.remove('hidden');
-                return;
+        // Function to load and listen for scent zones
+        function loadAndListenToScentZones() {
+            if (isCanvasEnvironment && db) {
+                // FIREBASE MODE: Use onSnapshot for real-time updates
+                const zonesCollectionRef = fb.collection(db, `artifacts/${__app_id}/public/data/scent_zones`);
+                const q = fb.query(zonesCollectionRef);
+                
+                fb.onSnapshot(q, (snapshot) => {
+                    const zones = [];
+                    snapshot.forEach((doc) => {
+                        zones.push({ id: doc.id, ...doc.data() });
+                    });
+                    allScentZones = zones;
+                    drawScentZones();
+                    // Re-check geofence using the last known position
+                    if (userMarker) {
+                        checkGeofence(userMarker.getLatLng().lat, userMarker.getLatLng().lng);
+                    }
+                }, (error) => {
+                    console.error("Firestore listen failed:", error);
+                    updateCollaborationStatus("Error: Failed to listen to zones.", true);
+                });
+            } else {
+                // LOCAL STORAGE MODE: (For GitHub Pages/Local Host without Firebase config)
+                // This mode uses the browser's local storage instead of collaborative Firebase.
+                const storedZones = localStorage.getItem('scentZones');
+                allScentZones = storedZones ? JSON.parse(storedZones) : [];
+                drawScentZones();
+                updateCollaborationStatus('Using Local Storage (Collaboration disabled).');
             }
+        }
 
-            const notesArray = Array.from(selectedNotes);
-            
-            const newArea = {
-                name: name,
-                lat: parsedLat,
-                lng: parsedLng,
-                radiusKm: radius,
-                notes: notesArray,
+        // Function to save a new scent zone
+        async function saveScentZone(zoneData) {
+            const data = {
+                name: zoneData.name,
+                lat: parseFloat(zoneData.lat),
+                lng: parseFloat(zoneData.lng),
+                radius: parseFloat(zoneData.radius),
+                notes: zoneData.notes,
+                createdBy: userId,
+                timestamp: Date.now()
             };
 
-            saveButton.disabled = true;
-            saveButton.textContent = "Saving...";
-
-            // Call the exposed Firestore save function
-            const success = await window.saveAreaToFirestore(newArea);
-
-            if (success) {
-                // Success actions
-                toggleAddAreaModal(false);
-                document.getElementById('add-area-form').reset();
-                
-                // Clear selected notes state
-                selectedNotes.clear();
-                renderSelectedNotesPreview();
+            if (isCanvasEnvironment && db) {
+                // FIREBASE MODE: Add document to Firestore
+                if (!isAuthReady) {
+                    alertModal("Error", "Collaboration not ready. Please wait for initialization to complete.");
+                    return;
+                }
+                try {
+                    const zonesCollectionRef = fb.collection(db, `artifacts/${__app_id}/public/data/scent_zones`);
+                    const docRef = await fb.addDoc(zonesCollectionRef, data);
+                    console.log("Zone written with ID: ", docRef.id);
+                    // UI will update automatically via onSnapshot listener
+                    alertModal("Success", `Zone '${zoneData.name}' saved to collaborative map!`);
+                } catch (e) {
+                    console.error("Error adding document: ", e);
+                    alertModal("Error", "Could not save zone to Firebase.");
+                }
+            } else {
+                // LOCAL STORAGE MODE: Save to browser's local storage
+                allScentZones.push(data);
+                localStorage.setItem('scentZones', JSON.stringify(allScentZones));
+                drawScentZones(); // Redraw map to show new zone
+                alertModal("Success", `Zone '${zoneData.name}' saved locally.`);
             }
-
-            saveButton.disabled = false;
-            saveButton.textContent = "Save Scent Zone";
         }
 
-        // Attach event listener for form submission
-        document.getElementById('add-area-form').addEventListener('submit', saveNewArea);
-        
-        // Listen for radius change to update temporary circle visualization
-        document.getElementById('area-radius').addEventListener('input', (e) => {
-            if (isModalOpen && tempRadiusCircle) {
-                const radiusKm = parseFloat(e.target.value) || 0.2;
-                tempRadiusCircle.setRadius(radiusKm * 1000);
+        // --- FIREBASE INITIALIZATION ---
+
+        async function initializeFirebase() {
+            try {
+                if (isCanvasEnvironment) {
+                    // FIREBASE MODE (For Canvas Environment)
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    
+                    const app = fb.initializeApp(firebaseConfig);
+                    db = fb.getFirestore(app);
+                    auth = fb.getAuth(app);
+                    fb.setLogLevel('Debug');
+
+                    // Authenticate the user
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await fb.signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await fb.signInAnonymously(auth);
+                    }
+
+                    fb.onAuthStateChanged(auth, (user) => {
+                        if (user) {
+                            userId = user.uid;
+                            isAuthReady = true;
+                            document.getElementById('user-id-display').textContent = `User ID: ${userId}`;
+                            updateCollaborationStatus('Real-time collaboration is **active** (Canvas).');
+                            loadAndListenToScentZones(); // Load data once authenticated
+                        } else {
+                            updateCollaborationStatus('Error: Failed to authenticate user.', true);
+                        }
+                    });
+                    
+                } else {
+                    // LOCAL STORAGE MODE (For GitHub Pages/Local Host)
+                    // The 'firebase' object is still defined but we don't use it.
+                    isAuthReady = true;
+                    userId = 'local-user'; // Placeholder ID
+                    document.getElementById('user-id-display').textContent = 'User ID: Local Browser Storage';
+                    updateCollaborationStatus('Using Local Storage (Collaboration disabled).');
+                    loadAndListenToScentZones(); // Load data immediately
+                }
+            } catch (error) {
+                console.error("Initialization Error:", error);
+                // Report a general failure for GitHub Pages if something went wrong in the fallback logic too.
+                updateCollaborationStatus(`Error: Initialization failed. ${error.message}`, true);
             }
-        });
+        }
+        
+        // --- UI & FORM LOGIC ---
+        
+        function populateNotesSelector() {
+            notesSelector.innerHTML = ''; // Clear existing content
 
+            for (const [categoryKey, notes] of Object.entries(scentNotes)) {
+                // Create the category box container
+                const categoryBox = document.createElement('div');
+                categoryBox.className = 'bg-gray-700 p-3 rounded-xl shadow-inner border border-gray-600';
 
-        // ----------------------------------------------------------------------
-        // *** MODULE 4: Geofencing and Location Tracking ***
-        // ----------------------------------------------------------------------
+                // Format category title 
+                const categoryTitle = categoryKey.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
 
-        function startLocationTracking() {
-            if (!map) return;
+                // Add title
+                categoryBox.innerHTML = `<h4 class="text-sm font-semibold mb-2 text-green-300 border-b border-gray-600 pb-1">${categoryTitle}</h4>`;
 
-            if (!("geolocation" in navigator)) {
-                document.getElementById('location-status').textContent = "Error: Geolocation not supported.";
+                // Container for visual note cards
+                const cardsContainer = document.createElement('div');
+                // Use a responsive grid for the note cards
+                cardsContainer.className = 'grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2';
+
+                notes.forEach(noteData => {
+                    const card = document.createElement('div');
+                    card.className = 'note-card'; // Custom class for styling
+                    card.setAttribute('data-note', noteData.note);
+                    
+                    card.innerHTML = `
+                        <i class="fa-solid ${noteData.icon} note-icon"></i>
+                        <span class="note-text">${noteData.note}</span>
+                    `;
+                    
+                    card.addEventListener('click', () => {
+                        // Toggle the 'selected-note-card' class
+                        card.classList.toggle('selected-note-card');
+                        updateSelectedNotesInput();
+                    });
+                    
+                    cardsContainer.appendChild(card);
+                });
+
+                categoryBox.appendChild(cardsContainer);
+                notesSelector.appendChild(categoryBox);
+            }
+        }
+        
+        function updateSelectedNotesInput() {
+            // Select all cards that have the 'selected-note-card' class
+            const selectedCards = document.querySelectorAll('.note-card.selected-note-card'); 
+            const selectedNotes = Array.from(selectedCards).map(card => card.getAttribute('data-note'));
+            document.getElementById('selected-notes').value = selectedNotes.join(',');
+        }
+
+        zoneForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const selectedNotesString = document.getElementById('selected-notes').value;
+            if (!selectedNotesString) {
+                alertModal("Validation Error", "Please select at least one fragrance note.");
                 return;
             }
             
-            document.getElementById('location-status').textContent = "Waiting for GPS signal...";
-
-
-            navigator.geolocation.watchPosition(
-                (position) => {
-                    const lat = position.coords.latitude;
-                    const lng = position.coords.longitude;
-                    const accuracy = position.coords.accuracy;
-
-                    // 1. Update Map UI
-                    updateMap(lat, lng);
-                    document.getElementById('location-status').textContent = `Tracking Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)} (Accuracy: ${accuracy.toFixed(0)}m)`;
-
-                    // 2. Check Geofences
-                    window.checkCurrentAreaForNotes(lat, lng);
-                },
-                (error) => {
-                    console.error("Geolocation Error:", error.message);
-                    document.getElementById('location-status').textContent = `GPS Error: ${error.message}. Cannot get live location.`;
-                },
-                { 
-                    enableHighAccuracy: true, 
-                    timeout: 5000, 
-                    maximumAge: 0,
-                    distanceFilter: 10 
-                }
-            );
-        }
-
-        /** Checks the user's current position against all loaded Scent Zones. */
-        window.checkCurrentAreaForNotes = function(userLat, userLng) {
-            let foundArea = null;
-
-            for (const area of window.loadedAreas) {
-                const distanceKm = calculateDistance(userLat, userLng, area.lat, area.lng);
-                
-                if (distanceKm <= area.radiusKm) {
-                    foundArea = area;
-                    break; 
-                }
-            }
-
-            const notesDisplay = document.getElementById('current-notes');
-
-            if (foundArea) {
-                if (!currentScentZone || currentScentZone.id !== foundArea.id) {
-                    currentScentZone = foundArea;
-
-                    const noteTagsHtml = foundArea.notes.map(noteName => {
-                        const note = Object.values(NOTE_CATEGORIES).flat().find(n => n.name === noteName);
-                        const icon = note ? `<i data-lucide="${note.icon}" class="w-4 h-4 mr-1"></i>` : '';
-                        return `<span class="note-tag flex items-center bg-zinc-700 text-gray-300 border border-zinc-600">${icon}${noteName}</span>`;
-                    }).join('');
-
-                    notesDisplay.innerHTML = `
-                        <p class="text-2xl font-bold text-[#10b981] mb-2">${foundArea.name}</p>
-                        <p class="text-gray-400 mb-2 font-semibold">Notes Detected:</p>
-                        <div class="flex flex-wrap">${noteTagsHtml}</div>
-                    `;
-                    lucide.createIcons(); 
-                }
-            } else if (currentScentZone) {
-                currentScentZone = null;
-                notesDisplay.innerHTML = `
-                    <p class="font-semibold text-gray-300">Outside Defined Zone</p>
-                    <p class="text-sm text-gray-500 mt-1">Define an area or walk toward a green circle on the map.</p>
-                `;
-            } else {
-                 notesDisplay.innerHTML = `<p class="font-semibold text-gray-300">Outside Defined Zone</p>
-                    <p class="text-sm text-gray-500 mt-1">Define an area or walk toward a green circle on the map.</p>`;
-            }
-        }
-
-        // ----------------------------------------------------------------------
-        // *** MODULE 5: UI Controls & Note Selection ***
-        // ----------------------------------------------------------------------
-        
-        // Builds the icon-based note selection grid
-        function buildNoteSelectionPanel() {
-            const panel = document.getElementById('note-selection-panel');
-            let html = '';
-
-            for (const category in NOTE_CATEGORIES) {
-                html += `<h4 class="text-md font-semibold text-gray-200 mt-4 mb-2">${category}</h4>`;
-                html += `<div class="grid grid-cols-4 sm:grid-cols-5 gap-2">`;
-                
-                NOTE_CATEGORIES[category].forEach(note => {
-                    html += `
-                        <div class="note-icon-item" data-note-id="${note.id}" data-note-name="${note.name}" onclick="toggleNoteSelection('${note.name}')">
-                            <i data-lucide="${note.icon}"></i>
-                            <span class="text-gray-400">${note.name}</span>
-                        </div>
-                    `;
-                });
-                html += `</div>`;
-            }
-
-            panel.innerHTML = html;
-            lucide.createIcons(); 
-        }
-
-        // Toggles selection state of a note
-        function toggleNoteSelection(noteName) {
-            const item = document.querySelector(`.note-icon-item[data-note-name="${noteName}"]`);
-            if (!item) return;
-
-            if (selectedNotes.has(noteName)) {
-                selectedNotes.delete(noteName);
-                item.classList.remove('selected');
-            } else {
-                selectedNotes.add(noteName);
-                item.classList.add('selected');
-            }
-            renderSelectedNotesPreview();
-        }
-
-        // Renders selected notes in the modal preview area
-        function renderSelectedNotesPreview() {
-            const preview = document.getElementById('selected-notes-preview');
-            if (selectedNotes.size === 0) {
-                preview.textContent = 'No notes selected.';
-            } else {
-                preview.innerHTML = Array.from(selectedNotes).map(noteName => {
-                    const note = Object.values(NOTE_CATEGORIES).flat().find(n => n.name === noteName);
-                    const icon = note ? `<i data-lucide="${note.icon}" class="w-3 h-3 mr-1"></i>` : '';
-                    return `<span class="note-tag flex items-center text-xs p-2 bg-zinc-600">${icon}${noteName}</span>`;
-                }).join('');
-                lucide.createIcons(); 
-            }
-        }
-        
-        function toggleAddAreaModal(show) {
-            const modal = document.getElementById('add-area-modal');
-            isModalOpen = show;
+            const zoneData = {
+                name: zoneNameInput.value,
+                lat: zoneLatInput.value,
+                lng: zoneLngInput.value,
+                radius: zoneRadiusInput.value,
+                notes: selectedNotesString.split(',').map(n => n.trim()),
+            };
             
-            if (show) {
-                modal.classList.add('active');
-                
-                // Reset form state
-                document.getElementById('add-area-form').reset();
-                document.getElementById('form-error-message').classList.add('hidden');
-                selectedNotes.clear();
-                renderSelectedNotesPreview();
-                document.querySelectorAll('.note-icon-item').forEach(el => el.classList.remove('selected'));
+            saveScentZone(zoneData);
+            
+            // Reset form fields
+            zoneForm.reset();
+            zoneLatInput.value = ''; // Clear map click values
+            zoneLngInput.value = '';
 
-                // Set initial coordinates based on user or map center
-                const initialLatLng = userMarker ? userMarker.getLatLng() : map ? map.getCenter() : null;
-
-                if (initialLatLng) {
-                    const lat = initialLatLng.lat.toFixed(6);
-                    const lng = initialLatLng.lng.toFixed(6);
-                    document.getElementById('area-lat').value = lat;
-                    document.getElementById('area-lng').value = lng;
-                    
-                    if (!modalMapMarker) {
-                         const modalIcon = L.divIcon({
-                            className: 'modal-marker',
-                            iconSize: [16, 16],
-                        });
-                        modalMapMarker = L.marker(initialLatLng, { icon: modalIcon }).addTo(map)
-                            .bindPopup("Zone Center Selected (Click to move)").openPopup();
-                    } else {
-                        modalMapMarker.setLatLng(initialLatLng).openPopup();
-                    }
-                    map.setView(initialLatLng, map.getZoom() < 14 ? 14 : map.getZoom()); // Zoom in if too far out
-                    
-                    // Show initial radius circle
-                    updateModalCircle(initialLatLng);
-
-                } else {
-                    document.getElementById('area-lat').value = '';
-                    document.getElementById('area-lng').value = '';
-                }
-
-            } else {
-                modal.classList.remove('active');
-                
-                // Clean up modal-specific map layers
-                if (map) {
-                    if (modalMapMarker) {
-                        map.removeLayer(modalMapMarker);
-                        modalMapMarker = null;
-                    }
-                    if (tempRadiusCircle) {
-                        map.removeLayer(tempRadiusCircle);
-                        tempRadiusCircle = null;
-                    }
-                }
-            }
+            // Deselect all note cards after submission
+            document.querySelectorAll('.note-card.selected-note-card').forEach(card => {
+                card.classList.remove('selected-note-card');
+            });
+            updateSelectedNotesInput();
+        });
+        
+        // --- Custom Modal/Alert Implementation ---
+        function alertModal(title, message) {
+            // Simple approach for this environment:
+            console.log(`[ALERT] ${title}: ${message}`);
+            // Show a temporary status in the Current Scent Zone box
+            const status = document.createElement('div');
+            status.innerHTML = `<div class="p-3 my-2 rounded-md ${title.toLowerCase().includes('error') ? 'bg-red-800 text-red-100' : 'bg-green-800 text-green-100'}"><strong>${title}:</strong> ${message}</div>`;
+            currentZoneDisplay.prepend(status);
+            setTimeout(() => status.remove(), 5000); // Remove alert after 5 seconds
         }
 
-        // ----------------------------------------------------------------------
-        // *** APPLICATION ENTRY POINT ***
-        // ----------------------------------------------------------------------
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // 1. Initialize the map first with a default center
+            initMap(defaultCenter[0], defaultCenter[1], 4); 
+            
+            // 2. Start the geolocation tracking (will update map/error if blocked)
+            startTracking();
+            
+            // 3. Populate the selector buttons (now categorized with icons)
+            populateNotesSelector();
 
-        window.onload = function() {
-            initMap();
-            window.initializeFirebase(); // Initialize Firebase and start listening for data
-            // Only start tracking if map initialized
-            if (map) {
-                startLocationTracking();
-            }
-            buildNoteSelectionPanel();
-        };
+            // 4. Initialize Firebase or Local Storage
+            initializeFirebase();
+        });
 
-        window.toggleAddAreaModal = toggleAddAreaModal; // Expose to HTML
-        window.toggleNoteSelection = toggleNoteSelection; // Expose to HTML
     </script>
 </body>
 </html>
